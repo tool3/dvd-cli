@@ -1,7 +1,7 @@
 //#region Imports
 
 import { planVideo } from 'dvdrw';
-import type { EmitterOptions, FrameData, VideoQuality } from 'dvdrw';
+import type { EffectsInput, EmitterOptions, FrameData, VideoQuality } from 'dvdrw';
 import { createRasterizer } from './rasterize';
 import { encodeVideo, formatFromPath, VIDEO_EXTENSIONS, type VideoFormat } from './encode';
 
@@ -28,6 +28,8 @@ export interface WriteVideoOptions {
   pauseAtEnd?: number;
   /** Quality tier: `low`, `medium` (default) or `high` (2x supersampled). */
   quality?: VideoQuality;
+  /** Post-processing effects, so the video matches the SVG it came from. */
+  effects?: EffectsInput;
   /** Font file to load so the video matches a specific face exactly. */
   fontFile?: string;
   monospaceFamily?: string;
@@ -56,6 +58,7 @@ export const writeVideo = async (
     loops: options.loops,
     pauseAtEnd: options.pauseAtEnd,
     quality: options.quality,
+    effects: options.effects,
   });
 
   const rasterize = createRasterizer({

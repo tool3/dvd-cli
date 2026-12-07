@@ -164,14 +164,13 @@ dvd render session.cast -o session.mp4
 
 ### What video needs
 
-Video is entirely opt-in — installing `dvd` pulls in nothing extra, and SVG output needs neither of these:
+Video needs `ffmpeg` on your PATH (SVG output does not):
 
 ```bash
 brew install ffmpeg                  # or apt / winget. Set FFMPEG_PATH to override.
-npm install -g @resvg/resvg-js       # optional peer dep, ~3MB prebuilt, no compiler
 ```
 
-If either is missing, `dvd` tells you which one and how to get it.
+The rasterizer (`@resvg/resvg-js`, ~3MB prebuilt, no compiler) ships with `dvd`, so there is nothing else to install.
 
 Why a second tool at all: the animated SVG is SMIL, and nothing outside a browser executes SMIL — so DVD does not convert the SVG into video. It re-renders each frame of the recording as a still image and streams those through ffmpeg, which means the video comes from the same frame data as the SVG rather than being a lossy copy of it. Turning those frames into pixels needs a rasterizer, and Node has no built-in one (ffmpeg only decodes SVG if it was compiled against librsvg, which most builds are not).
 
@@ -292,6 +291,48 @@ dvd render recording.cast --no-cursor --font-size 16 --loop-style reverse
 </details>
 
 ---
+
+## Seeding the terminal
+
+`--seed` puts text on screen before the recording starts. It was never typed and never executed — every frame simply begins with it already there, and the prompt starts on the line below.
+
+Use it to give a recording context it would otherwise waste time earning: earlier commands in the session, a banner, a fake `motd`, a chart the demo is about to update.
+
+```bash
+dvd deploy.cd --seed '\e[95m❯\e[0m npm test\n\e[32m  ✓\e[0m 56 passing\n'
+```
+
+Longer seeds are easier to keep in a file:
+
+```bash
+dvd deploy.cd --seed "$(cat banner.txt)"
+```
+
+The seed is content, not chrome — it goes through the same terminal emulator as everything else:
+
+- **ANSI works.** `\e` and `\x1b` escapes, plus `\n` and `\t`, are expanded for you.
+- **Auto-sizing accounts for it.** A wide or tall seed grows the SVG, same as recorded output.
+- **`clear` wipes it.** A `clear` in the script resets the screen like a real terminal, seed included.
+- **It is not a prompt.** Seed lines print verbatim with no prompt prefix — include your own `❯` if you want them to read as past commands.
+
+It works in pipe mode too, where the seed stays on screen while the captured output animates underneath it:
+
+```bash
+npm run build | dvd -o build.svg --seed '\e[36m== build log ==\e[0m'
+```
+
+In a `.cd` script the same thing is `Set Seed`, and `--seed` overrides it:
+
+```
+Set Seed `❯ git status
+On branch master
+nothing to commit, working tree clean`
+
+Type "npm run deploy"
+Enter
+```
+
+> Not supported by `dvd render <file>.cast` — cast files replay a recorded terminal rather than building one up, so there is no buffer to pre-fill.
 
 ## Showcase
 
@@ -417,6 +458,39 @@ Set BorderColor #ff0000
 </details>
 
 <details>
+<summary><strong>Effects</strong> — post-processing, powered by vctrfx</summary>
+
+```
+Set Effects "crt"
+Set Effects "scanlines(gap:3,opacity:.35) grain(amount:.4)"
+Set Effects "crt(scanlines.gap:3, animate:true)"
+```
+
+27 effects and 8 presets, listed by `dvd effects`. They apply left to right.
+Arguments go in parentheses as `key: value`; a dotted key reaches inside a preset,
+so `crt(scanlines.gap:3)` moves only the scanline spacing and leaves the rest of
+the CRT recipe alone.
+
+On the command line the flags work exactly like
+[vctrfx-cli](https://github.com/tool3/vctrfx-cli), and override a `Set Effects` line:
+
+```sh
+dvd demo.cd -p crt
+dvd demo.cd -e "scanlines:gap=3,opacity=0.35" -e "grain:amount=0.4"
+dvd demo.cd -p "crt:scanlines.gap=6,vignette.amount=0.9"
+dvd demo.cd -p vhs -a --no-animate "scanlines,grain"
+dvd demo.cd --effects-config fx.json
+```
+
+`-e` and `-p` repeat; presets apply first, then effects, each in the order given.
+Options go after a colon as `key=value`.
+
+Effects reach video output too — the frames of an `.mp4`, `.webm` or `.gif` get
+the same treatment the SVG does.
+
+</details>
+
+<details>
 <summary><strong>Dimensions</strong> — omit for auto-sizing</summary>
 
 ```
@@ -458,6 +532,22 @@ Set CursorBlink true
 ```
 
 <img src="https://raw.githubusercontent.com/tool3/dvd-cli/master/examples/svgs/cursor/cursor-style-test.svg" alt="cursor styles">
+
+</details>
+
+<details>
+<summary><strong>Seed</strong> — text on screen before the recording starts</summary>
+
+```
+Set Seed "❯ npm test\n\x1b[32m  ✓\x1b[0m 56 passing"
+
+# Backticks span lines and take the text literally
+Set Seed `❯ git status
+On branch master
+nothing to commit, working tree clean`
+```
+
+Also available as `--seed`, which wins over `Set Seed`. See [Seeding the terminal](#seeding-the-terminal).
 
 </details>
 
@@ -755,6 +845,8 @@ dvd script.cd --verbose                # detailed output
 dvd new my-demo                        # scaffold a script
 dvd new my-demo --template showcase    # scaffold from a template
 dvd themes                             # list all themes
+dvd effects                            # list all post-processing effects
+dvd script.cd -p crt                   # render with the CRT preset baked in
 dvd validate script.cd                 # check syntax without rendering
 dvd rec session.cast                   # record a live session
 dvd render session.cast -T dracula     # render a .cast to SVG
@@ -774,7 +866,7 @@ command | dvd -o output.svg            # pipe mode
 | `--loop`                | `-l`  | Loop the animation                  | `true`        |
 | `--loop-style`          | `-L`  | `loop`, `reverse`, `rewind`, `fade` | `loop`        |
 | `--loop-pause`          | `-P`  | Pause before loop restarts (ms)     | `0`           |
-| `--pause-at-end`        | `-p`  | Pause at end before looping (ms)    | `1000`        |
+| `--pause-at-end`        |       | Pause at end before looping (ms)    | `1000`        |
 | `--fade-duration`       | `-F`  | Fade duration for fade style (ms)   | `1500`        |
 | `--rewind-speed`        | `-r`  | Speed multiplier for rewind         | `5`           |
 | `--fps`                 | `-f`  | Frames per second                   |               |
@@ -787,19 +879,26 @@ command | dvd -o output.svg            # pipe mode
 | `--font-size`           | `-s`  | Font size in pixels                 | `14`          |
 | `--font-family`         | `-y`  | Font family name                    |               |
 | `--line-height`         | `-Y`  | Line height multiplier              | `1.4`         |
-| `--letter-spacing`      | `-a`  | Letter spacing in pixels            | `0`           |
+| `--letter-spacing`      |       | Letter spacing in pixels            | `0`           |
 | `--padding`             | `-d`  | Content padding (px)                | `16`          |
 | `--border-radius`       | `-R`  | Border radius (px)                  | `8`           |
 | `--border-color`        | `-C`  | Border color (hex)                  |               |
 | `--border-width`        | `-B`  | Border width (px)                   |               |
 | `--background`          | `-A`  | Outer background color or gradient  |               |
+| `--effect`              | `-e`  | Effect to apply, repeatable         |               |
+| `--preset`              | `-p`  | Effect preset to apply, repeatable  |               |
+| `--effects-config`      |       | JSON file holding the effect stack  |               |
+| `--animate`             | `-a`  | Animate everything in the presets   | `false`       |
+| `--no-animate`          |       | Effects to keep still; bare freezes |               |
+| `--clip`                |       | `shape` or `none`                   | `shape`       |
+| `--effects-seed`        |       | Seed for random effect decisions    |               |
 | `--background-padding`  | `-n`  | Padding around the window (px)      | `0`           |
 | `--cursor-style`        | `-c`  | `block`, `bar`, `underline`         | `block`       |
 | `--cursor-color`        | `-k`  | Cursor color (hex)                  |               |
 | `--cursor-blink`        | `-K`  | Enable cursor blink                 | `true`        |
 | `--custom-glyphs`       | `-G`  | Block elements as geometric shapes  | `true`        |
 | `--header-background`   | `-b`  | Header background color (hex)       |               |
-| `--header-height`       | `-e`  | Header height in pixels             |               |
+| `--header-height`       |       | Header height in pixels             |               |
 | `--header-border`       | `-D`  | Show header border                  |               |
 | `--header-border-color` | `-E`  | Header border color (hex)           |               |
 | `--footer-background`   | `-g`  | Footer background color (hex)       |               |
@@ -808,6 +907,7 @@ command | dvd -o output.svg            # pipe mode
 | `--footer-border-color` | `-J`  | Footer border color (hex)           |               |
 | `--footer-border-width` | `-j`  | Footer border width (px)            |               |
 | `--watermark`           | `-w`  | Watermark text                      |               |
+| `--seed`                |       | Text pre-filled on screen           |               |
 
 </details>
 

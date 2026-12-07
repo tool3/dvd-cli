@@ -4,6 +4,8 @@ import { readFileSync, statSync, writeFileSync } from 'node:fs';
 import { parseCastFile, generateFramesFromRecording, createFilmstripSVG, optimizeSvg, themes as pipelineThemes } from 'dvdrw';
 import { createSpinner } from '../utils/spinner';
 import { formatFromPath, writeVideo } from '../video';
+import { applyEffects } from 'vctrfx';
+import type { EffectsInput } from 'vctrfx';
 import { themes as shellfieThemes } from 'shellfie';
 import type { AnimationOptions } from 'dvdrw';
 import type { Theme } from 'dvdrw';
@@ -54,6 +56,7 @@ export interface RenderCastArgs {
   loops?: number;
   'font-file'?: string;
   quality?: 'low' | 'medium' | 'high';
+  effects?: EffectsInput;
 }
 
 
@@ -368,6 +371,7 @@ export const renderCastCommand = async (args: RenderCastArgs): Promise<void> => 
         pauseAtEnd: args['pause-at-end'] ?? 1000,
         fontFile: args['font-file'],
         quality: args.quality,
+        effects: args.effects,
         onProgress: (done, total) => {
           if (args.verbose) return;
           spinner.update(
@@ -393,6 +397,10 @@ export const renderCastCommand = async (args: RenderCastArgs): Promise<void> => 
     }
 
     // Write output
+    // After the optimiser: it doesn't know about the filter chains and
+    // <defs> vctrfx injects and can prune them as unused.
+    svg = applyEffects(svg, args.effects);
+
     writeFileSync(outputPath, svg, 'utf-8');
 
     // Calculate duration from frames

@@ -1,9 +1,11 @@
 //#region Imports
 
 import { statSync, writeFileSync } from 'node:fs';
-import { createAnimatedSVG, createFilmstripSVG, optimizeSvg, createGridState, processInput, coalesce, emit, themes as pipelineThemes } from 'dvdrw';
+import { createAnimatedSVG, createFilmstripSVG, optimizeSvg, createGridState, processInput, coalesce, emit, resolveSeedText, themes as pipelineThemes } from 'dvdrw';
 import { createSpinner } from '../utils/spinner';
 import { formatFromPath, writeVideo } from '../video';
+import { applyEffects } from 'vctrfx';
+import type { EffectsInput } from 'vctrfx';
 import { parseGradient, themes as shellfieThemes } from 'shellfie';
 import type { FrameData, AnimationOptions, Gradient, TerminalFrame } from 'dvdrw';
 
@@ -47,6 +49,7 @@ interface PipeArgs {
   borderWidth?: number;
   fontFamily?: string;
   watermark?: string;
+  seed?: string;
   cursorStyle?: string;
   cursorColor?: string;
   cursorBlink?: boolean;
@@ -72,6 +75,7 @@ interface PipeArgs {
   loops?: number;
   fontFile?: string;
   quality?: 'low' | 'medium' | 'high';
+  effects?: EffectsInput;
 }
 
 interface StdinResult {
@@ -265,7 +269,10 @@ export const pipeCommand = async (args: PipeArgs): Promise<void> => {
       console.log(`Animation type: ${animationType}`);
     }
 
-    const frameContents = splitIntoFrames(input, animationType);
+    const seedText = resolveSeedText(args.seed);
+    const frameContents = splitIntoFrames(input, animationType).map((content) =>
+      seedText ? `${seedText}\n${content}` : content,
+    );
 
     if (args.verbose) {
       console.log(`Split into ${frameContents.length} frames`);
@@ -526,6 +533,7 @@ export const pipeCommand = async (args: PipeArgs): Promise<void> => {
         pauseAtEnd: args['pause-at-end'] ?? 1000,
         fontFile: args.fontFile,
         quality: args.quality,
+        effects: args.effects,
         onProgress: (done, total) => {
           if (args.verbose) return;
           spinner.update(`Encoding ${videoFormat} (${done}/${total})`);
@@ -665,6 +673,10 @@ export const pipeCommand = async (args: PipeArgs): Promise<void> => {
 
     const originalSize = Buffer.byteLength(svg, 'utf-8');
     svg = optimizeSvg(svg);
+
+    // After the optimiser: it doesn't know about the filter chains and
+    // <defs> vctrfx injects and can prune them as unused.
+    svg = applyEffects(svg, args.effects);
     const optimizedSize = Buffer.byteLength(svg, 'utf-8');
 
     if (args.verbose) {

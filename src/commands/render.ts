@@ -41,6 +41,7 @@ interface RenderArgs {
   'border-width'?: number;
   'font-family'?: string;
   watermark?: string;
+  seed?: string;
   'cursor-style'?: string;
   'cursor-color'?: string;
   'cursor-blink'?: boolean;
@@ -58,6 +59,7 @@ interface RenderArgs {
   background?: string;
   'background-padding'?: number | string;
   'background-radius'?: number;
+  effects?: DVDOptions['effects'];
 }
 
 
@@ -79,6 +81,7 @@ const buildExecutorOptions = (args: RenderArgs): Partial<DVDOptions> => {
   if (args['border-width'] !== undefined) options.borderWidth = args['border-width'];
   if (args['font-family'] !== undefined) options.fontFamily = args['font-family'];
   if (args.watermark !== undefined) options.watermark = args.watermark;
+  if (args.seed !== undefined) options.seed = args.seed;
   if (args['cursor-style'] !== undefined) options.cursorStyle = args['cursor-style'];
   if (args['cursor-color'] !== undefined) options.cursorColor = args['cursor-color'];
   if (args['cursor-blink'] !== undefined) options.cursorBlink = args['cursor-blink'];
@@ -97,6 +100,7 @@ const buildExecutorOptions = (args: RenderArgs): Partial<DVDOptions> => {
   if (args['background-padding'] !== undefined) options.backgroundPadding = args['background-padding'];
   if (args['background-radius'] !== undefined) options.backgroundRadius = args['background-radius'];
   if (args['playback-speed'] !== undefined) options.playbackSpeed = args['playback-speed'];
+  if (args.effects !== undefined) options.effects = args.effects;
 
   return options;
 };
@@ -221,6 +225,9 @@ export const renderCommand = async (args: RenderArgs): Promise<void> => {
         pauseAtEnd: args['pause-at-end'] ?? 1000,
         fontFile: args['font-file'],
         quality: args.quality,
+        // From the render, not the args: a `Set Effects` line in the script
+        // has to reach the video the same way it reached the SVG.
+        effects: result.effects,
         onProgress: (done, total) => {
           if (args.verbose) return;
           spinner.update(

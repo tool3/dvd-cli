@@ -1,7 +1,6 @@
 //#region Imports
 
-import { createRequire } from 'node:module';
-import type { ResvgRenderOptions } from '@resvg/resvg-js';
+import { Resvg, type ResvgRenderOptions } from '@resvg/resvg-js';
 
 
 //#region Overview
@@ -9,43 +8,12 @@ import type { ResvgRenderOptions } from '@resvg/resvg-js';
 /**
  * Rasterize the static per-frame SVGs the lib's `planVideo()` produces.
  *
- * Node has no built-in way to turn vectors into pixels: there's no canvas,
- * no text rasterizer, and ffmpeg ships no SVG decoder unless it happened to
- * be built against librsvg (most builds, including Homebrew's, are not).
- * Glyphs have to come from somewhere, so video export needs a rasterizer.
- *
- * It is therefore an *optional peer dependency*, loaded lazily right here.
- * `dvd` installs with exactly the same dependency set it always had; only
- * people who actually want video pay for it, and they get told precisely
- * what to run. resvg specifically because it's a prebuilt binary — no
- * node-gyp, no cairo, no system librsvg — and because it consumes the SVG
- * the lib already emits rather than needing a second renderer.
+ * Node has no built-in way to turn vectors into pixels, and ffmpeg ships no
+ * SVG decoder unless it happened to be built against librsvg (most builds,
+ * including Homebrew's, are not). resvg is a regular dependency because it
+ * ships prebuilt per-platform binaries — no node-gyp, no cairo, no system
+ * librsvg — so `npx dvdrw-cli` renders video with zero extra setup.
  */
-
-const INSTALL_HINT =
-  'Video output needs a rasterizer. Install it once with:\n' +
-  '  npm install -g @resvg/resvg-js\n' +
-  '(or add it to your project if you installed dvd locally).\n' +
-  'SVG output does not require it.';
-
-// `require` rather than a static import so the module is only resolved when
-// someone actually encodes a video. A static import would make the whole
-// CLI fail to load when the optional peer isn't installed.
-const requireOptional = createRequire(__filename);
-
-type ResvgModule = {
-  Resvg: new (svg: string, options?: ResvgRenderOptions | null) => {
-    render(): { pixels: Buffer; width: number; height: number };
-  };
-};
-
-const loadResvg = (): ResvgModule => {
-  try {
-    return requireOptional('@resvg/resvg-js') as ResvgModule;
-  } catch {
-    throw new Error(INSTALL_HINT);
-  }
-};
 
 
 //#region Font Resolution
@@ -99,7 +67,6 @@ export type Rasterizer = (svg: string) => RasterFrame;
 export const createRasterizer = (
   options: RasterizerOptions = {},
 ): Rasterizer => {
-  const { Resvg } = loadResvg();
   const monospaceFamily = options.monospaceFamily ?? platformMonospace();
 
   const resvgOptions: ResvgRenderOptions = {

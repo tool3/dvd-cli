@@ -67,7 +67,49 @@ Set Theme dracula                      # Color theme
 Set Template macos                     # Terminal template (macos, windows, minimal)
 Set Watermark "\\x1b[32mby user\\x1b[0m"  # Watermark text (supports ANSI)
 Set PromptPrefix "\\x1b[95m❯\\x1b[0m "     # Shell prompt (supports ANSI)
+Set Effects "crt"                      # Post-processing effects
 ```
+
+#### Effects
+
+Post-processing applied to the finished SVG, powered by
+[vctrfx](https://github.com/tool3/vctrfx). One name, or a stack applied left to
+right. `dvd effects` lists everything available.
+
+```
+Set Effects "crt"
+Set Effects "scanlines(gap:3,opacity:.35) grain(amount:.4)"
+Set Effects "crt(scanlines.gap:3, animate:true)"
+```
+
+Arguments go in parentheses as `name: value`, separated by commas. A dotted key
+reaches inside a preset, so `crt(scanlines.gap:3)` keeps the rest of the CRT
+recipe and moves only the scanline spacing.
+
+`-e`/`-p` on the command line (same syntax as vctrfx-cli, e.g.
+`-p "crt:scanlines.gap=3" -e grain:animate`) override a `Set Effects` line, the
+same way every other option does. Effects also reach video output - the frames of an
+`.mp4`, `.webm` or `.gif` get the same treatment the SVG does.
+
+#### Seed
+
+Text placed on screen before the recording starts. Printed verbatim - no prompt
+prefix, never executed. Supports ANSI, and auto-sizing accounts for it.
+
+```
+Set Seed "❯ npm test\\n\\x1b[32m  ✓\\x1b[0m 56 passing"
+```
+
+Backticks span lines and take the text literally:
+
+```
+Set Seed `❯ git status
+On branch master
+nothing to commit, working tree clean`
+```
+
+The `--seed` CLI flag overrides this setting. A `clear` command wipes the seed,
+exactly as it would in a real terminal.
 
 #### Behavior
 

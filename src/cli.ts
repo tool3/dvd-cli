@@ -10,8 +10,12 @@ import { renderCastCommand } from './commands/render-cast';
 import { pipeCommand } from './commands/pipe';
 import { newCommand } from './commands/new';
 import { themesCommand } from './commands/themes';
+import { gradientsCommand } from './commands/gradients';
+import { effectsCommand } from './commands/effects';
 import { validateCommand } from './commands/validate';
 import { recCommand } from './commands/rec';
+import { parseSeedArg } from './utils/seed';
+import { EFFECT_OPTIONS, EFFECT_OPTION_NAMES, toEffects, withNoAnimateValues, type EffectArgs } from './fx';
 
 // Generate theme choices from shellfie themes
 const themeChoices = Object.keys(themes) as string[];
@@ -75,7 +79,7 @@ const ifExplicit = <T>(
 //#region CLI Parser
 
 const createParser = () =>
-  yargs(hideBin(process.argv))
+  yargs(withNoAnimateValues(hideBin(process.argv)))
     .scriptName('dvd')
     .usage('$0 [options] <file>')
     .usage('')
@@ -138,7 +142,6 @@ const createParser = () =>
       describe: 'Speed multiplier for rewind loop style (default: 5)',
     })
     .option('pause-at-end', {
-      alias: 'p',
       type: 'number',
       describe: 'Pause duration at end (ms) (default: 1000)',
     })
@@ -242,6 +245,12 @@ const createParser = () =>
       type: 'string',
       describe: 'Watermark text',
     })
+    .option('seed', {
+      type: 'string',
+      describe:
+        'Text pre-filled on screen before the recording starts. Supports \\n, \\t and \\e/\\x1b ANSI escapes; use --seed "$(cat banner.txt)" for a file',
+      coerce: parseSeedArg,
+    })
     .option('cursor-style', {
       alias: 'c',
       type: 'string',
@@ -266,7 +275,6 @@ const createParser = () =>
       describe: 'Header background color (hex)',
     })
     .option('header-height', {
-      alias: 'e',
       type: 'number',
       describe: 'Header height in pixels',
     })
@@ -310,14 +318,13 @@ const createParser = () =>
       describe: 'Footer border width in pixels',
     })
     .option('letter-spacing', {
-      alias: 'a',
       type: 'number',
       describe: 'Letter spacing in pixels (default: 0)',
     })
     .option('background', {
       alias: 'A',
       type: 'string',
-      describe: 'Outer background color or gradient, e.g. "#ff0000" or "gradient(#ff0000, #0000ff)"',
+      describe: 'Outer background color or gradient, e.g. "#ff0000", "gradient(#ff0000, #0000ff)", "gradient(sunset:diagonal)"',
     })
     .option('background-padding', {
       alias: 'n',
@@ -329,6 +336,8 @@ const createParser = () =>
       type: 'number',
       describe: 'Border radius for outer background (default: 12)',
     })
+    .options(EFFECT_OPTIONS)
+    .group(EFFECT_OPTION_NAMES, 'Effects:')
     .option('playback-speed', {
       alias: 'S',
       type: 'number',
@@ -367,6 +376,32 @@ const createParser = () =>
       () => {
         try {
           themesCommand();
+        } catch (err) {
+          console.error(err instanceof Error ? err.message : String(err));
+          process.exit(1);
+        }
+      }
+    )
+    .command(
+      'gradients',
+      'List all available gradient presets',
+      {},
+      () => {
+        try {
+          gradientsCommand();
+        } catch (err) {
+          console.error(err instanceof Error ? err.message : String(err));
+          process.exit(1);
+        }
+      }
+    )
+    .command(
+      'effects',
+      'List all available post-processing effects and presets',
+      {},
+      () => {
+        try {
+          effectsCommand();
         } catch (err) {
           console.error(err instanceof Error ? err.message : String(err));
           process.exit(1);
@@ -531,7 +566,7 @@ const createParser = () =>
           }),
       async (args) => {
         try {
-          await renderCastCommand(args as any);
+          await renderCastCommand({ ...(args as any), effects: toEffects(args as EffectArgs) });
         } catch (err) {
           console.error(err instanceof Error ? err.message : String(err));
           process.exit(1);
@@ -543,6 +578,12 @@ const createParser = () =>
     .example('command | $0 -o output.svg', 'Read from stdin (auto-detected)')
     .example('$0 new my-demo --template showcase', 'Create new script from template')
     .example('$0 themes', 'List available themes')
+    .example('$0 gradients', 'List available gradient presets')
+    .example('$0 effects', 'List available post-processing effects')
+    .example('$0 demo.cd -p crt', 'Render with the CRT effect preset baked in')
+    .example('$0 demo.cd -e "bloom:radius=8" -e "scanlines:gap=3"', 'Stack effects with options, in order')
+    .example('$0 demo.cd -p vhs -a --no-animate scanlines', 'Animate a preset but keep some effects still')
+    .example('$0 demo.cd --seed "$(cat banner.txt)"', 'Pre-fill the screen before recording')
     .example('$0 validate script.cd', 'Validate a script')
     .example('$0 render recording.cast -T dracula', 'Render asciinema cast with Dracula theme')
     .example('$0 rec session.cast', 'Record a terminal session to session.cast')
@@ -561,7 +602,7 @@ const run = async (): Promise<void> => {
   const parser = createParser();
   const argv = await parser.parse();
 
-  const subcommands = ['new', 'themes', 'validate', 'render', 'rec'];
+  const subcommands = ['new', 'themes', 'gradients', 'effects', 'validate', 'render', 'rec'];
   const ranSubcommand = subcommands.some((cmd) => argv._.includes(cmd));
 
   if (ranSubcommand) {
@@ -610,6 +651,7 @@ const run = async (): Promise<void> => {
         footerBorderColor: argv['footer-border-color'],
         footerBorderWidth: argv['footer-border-width'],
         letterSpacing: argv['letter-spacing'],
+        seed: argv.seed,
         background: argv.background,
         backgroundPadding: argv['background-padding'],
         backgroundRadius: argv['background-radius'],
@@ -620,6 +662,7 @@ const run = async (): Promise<void> => {
         loops: argv.loops,
         fontFile: argv['font-file'],
         quality: argv.quality as 'low' | 'medium' | 'high' | undefined,
+        effects: toEffects(argv),
       });
     } catch (err) {
       console.error(err instanceof Error ? err.message : String(err));
@@ -670,11 +713,12 @@ const run = async (): Promise<void> => {
       'border-width': ifExplicit(explicit, argv['border-width'], 'border-width', 'B'),
       'font-family': ifExplicit(explicit, argv['font-family'], 'font-family', 'y'),
       watermark: ifExplicit(explicit, argv.watermark, 'watermark', 'w'),
+      seed: ifExplicit(explicit, argv.seed, 'seed'),
       'cursor-style': ifExplicit(explicit, argv['cursor-style'], 'cursor-style', 'c'),
       'cursor-color': ifExplicit(explicit, argv['cursor-color'], 'cursor-color', 'k'),
       'cursor-blink': ifExplicit(explicit, argv['cursor-blink'], 'cursor-blink', 'K'),
       'header-background': ifExplicit(explicit, argv['header-background'], 'header-background', 'b'),
-      'header-height': ifExplicit(explicit, argv['header-height'], 'header-height', 'e'),
+      'header-height': ifExplicit(explicit, argv['header-height'], 'header-height'),
       'header-border': ifExplicit(explicit, argv['header-border'], 'header-border', 'D'),
       'header-border-color': ifExplicit(explicit, argv['header-border-color'], 'header-border-color', 'E'),
       'header-border-width': ifExplicit(explicit, argv['header-border-width'], 'header-border-width'),
@@ -683,10 +727,11 @@ const run = async (): Promise<void> => {
       'footer-border': ifExplicit(explicit, argv['footer-border'], 'footer-border', 'I'),
       'footer-border-color': ifExplicit(explicit, argv['footer-border-color'], 'footer-border-color', 'J'),
       'footer-border-width': ifExplicit(explicit, argv['footer-border-width'], 'footer-border-width', 'j'),
-      'letter-spacing': ifExplicit(explicit, argv['letter-spacing'], 'letter-spacing', 'a'),
+      'letter-spacing': ifExplicit(explicit, argv['letter-spacing'], 'letter-spacing'),
       background: ifExplicit(explicit, argv.background, 'background', 'A'),
       'background-padding': ifExplicit(explicit, argv['background-padding'], 'background-padding', 'n'),
       'background-radius': ifExplicit(explicit, argv['background-radius'], 'background-radius'),
+      effects: toEffects(argv),
     });
   } catch (err) {
     console.error(err instanceof Error ? err.message : String(err));

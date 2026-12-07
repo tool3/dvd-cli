@@ -34,12 +34,14 @@
   ],
   "dependencies": {
     "dvdrw": "^1.4.1",
+    "@resvg/resvg-js": "^2.6.2",
+    "grfti": "^0.2.0",
     "node-pty": "^1.1.0",
-    "shellfie": "^2.2.0",
+    "shellfie": "^2.5.0",
+    "vctrfx": "^0.10.1",
     "yargs": "^17.7.2"
   },
   "devDependencies": {
-    "@resvg/resvg-js": "^2.6.2",
     "@types/node": "^20.19.37",
     "@types/yargs": "^17.0.32",
     "typescript": "^5.3.0",
@@ -53,13 +55,5 @@
     "url": "https://github.com/tool3/dvd-cli"
   },
   "author": "tool3",
-  "license": "MIT",
-  "peerDependencies": {
-    "@resvg/resvg-js": "^2.6.2"
-  },
-  "peerDependenciesMeta": {
-    "@resvg/resvg-js": {
-      "optional": true
-    }
-  }
+  "license": "MIT"
 }
