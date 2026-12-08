@@ -6,7 +6,7 @@ import { createSpinner } from '../utils/spinner';
 import { formatFromPath, writeVideo } from '../video';
 import { applyEffects } from 'vctrfx';
 import type { EffectsInput } from 'vctrfx';
-import { themes as shellfieThemes } from 'shellfie';
+import { parseGradient, themes as shellfieThemes } from 'shellfie';
 import type { AnimationOptions } from 'dvdrw';
 import type { Theme } from 'dvdrw';
 
@@ -298,7 +298,7 @@ export const renderCastCommand = async (args: RenderCastArgs): Promise<void> => 
       // This matches terminal semantics where cursor state comes from the terminal emulator
       cursorBlink: args['cursor-blink'] === true,
       fontFamily: args['font-family'],
-      background: args.background,
+      background: args.background ? parseGradient(args.background) : undefined,
       backgroundPadding: args['background-padding'],
       backgroundRadius: args['background-radius'],
       headerBackground: args['header-background'],
@@ -358,7 +358,7 @@ export const renderCastCommand = async (args: RenderCastArgs): Promise<void> => 
           cursorColor: args['cursor-color'],
           cursorBlink: args['cursor-blink'] === true,
           fontFamily: args['font-family'],
-          background: args.background,
+          background: args.background ? parseGradient(args.background) : undefined,
           backgroundPadding: args['background-padding'],
           backgroundRadius: args['background-radius'],
           headerBackground: args['header-background'],
